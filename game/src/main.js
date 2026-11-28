@@ -11,6 +11,7 @@ import { createFarmerBarnaby, updateFarmerAI } from './entities/farmer-ai.js';
 import { createFarmDog, updateFarmDog } from './entities/dog-ai.js';
 import { createParticleSystem } from './entities/particles.js';
 import { addComboScore, computeEscapeRank, createRunStats, evaluateMedals, loadBestRecord, saveRunRecord, tickComboTimer } from './systems/progression.js';
+import { createDinnerBell, formatDinnerBell, resetDinnerBell, tickDinnerBell } from './systems/dinner-bell.js';
 import { buildMaterialAtlas, fnt, drawRoundedRect as rr } from './render/textures.js';
 import { createLightingEngine, renderDynamicLightMap, renderFloorReflections, renderForegroundParallax, renderVolumetricGodRays } from './render/lighting-engine.js';
 import { drawCaughtEndScreen, drawEscapedEndScreen, drawGameplayHud, drawPauseOverlay, drawTitleOverlay } from './render/ui-renderer.js';
@@ -23,13 +24,14 @@ export function createGameState(seed = 1, mode = 'story') {
   const particles = createParticleSystem(); particles.seedAmbient(VIEW_WIDTH, VIEW_HEIGHT, 0);
   const turkey = createTurkey(700), farmer = createFarmerBarnaby(340), dog = createFarmDog(1500);
   Object.assign(farmer, { state: 'chase', speech: 'COME BACK, PLUMPSTER!', speechTimer: 9 });
-  return { screen: 'title', mode, seed, time: 0, cameraX: 0, hitstopTimer: 0, lastStageIndex: 0, stageBannerTimer: 0, stageBannerText: '', kitchenVolleyTimer: 3.2, course: buildEscapeCourse(seed), turkey, farmer, dog, particles, stats: createRunStats(getModeConfig(mode).scoreMult), bestRecord: loadBestRecord(), endSummary: null, sound: createSoundEngine(), atlas: null, lighting: null };
+  return { screen: 'title', mode, seed, time: 0, cameraX: 0, hitstopTimer: 0, lastStageIndex: 0, stageBannerTimer: 0, stageBannerText: '', kitchenVolleyTimer: 3.2, dinnerBell: createDinnerBell(mode), course: buildEscapeCourse(seed), turkey, farmer, dog, particles, stats: createRunStats(getModeConfig(mode).scoreMult), bestRecord: loadBestRecord(), endSummary: null, sound: createSoundEngine(), atlas: null, lighting: null };
 }
 
 export function startNewRun(state, nextSeed = null) {
   state.seed = nextSeed ?? ((state.seed % 997) + 1);
   const p = createParticleSystem(); p.seedAmbient(VIEW_WIDTH, VIEW_HEIGHT, 0);
   Object.assign(state, { course: buildEscapeCourse(state.seed), turkey: createTurkey(260), farmer: createFarmerBarnaby(-90), dog: createFarmDog(1200), particles: p, stats: createRunStats(getModeConfig(state.mode).scoreMult), cameraX: 0, hitstopTimer: 0, lastStageIndex: 0, stageBannerText: 'STAGE 1 · GOLDEN FARMYARD', stageBannerTimer: 2.4, kitchenVolleyTimer: 3.1, endSummary: null, screen: 'playing' });
+  resetDinnerBell(state.dinnerBell, state.mode);
   state.sound.playGobble(1.05);
 }
 
@@ -101,14 +103,23 @@ export function stepGameSimulation(state, input, dt) {
   };
 
   stats.elapsedSec += dt; tickComboTimer(stats, dt);
+  // Dinner Bell: when it rings, Barnaby goes LAST CALL — faster, sharper,
+  // and the kitchen volleys come quicker. Escape before it to earn the medal.
+  if (tickDinnerBell(state.dinnerBell, dt)) {
+    stats.bellRung = true;
+    Object.assign(farmer, { speech: "DINNER'S READY — LAST CALL!", speechTimer: 2.2 });
+    particles.spawnCallout(turkey.x, turkey.y - 170, 'DINNER BELL! LAST CALL!', '#ff5a3c', 1.3);
+    sound.playSpottedAlert();
+  }
+  const chaseMult = mc.speedMult * (state.dinnerBell.rung ? 1.25 : 1);
   updateTurkeyMovement(turkey, input, course, state.cameraX, dt, particles, sound, stats);
-  updateFarmerAI(farmer, turkey, course, st, dt, particles, sound, stats, onHit, onClose, mc.speedMult);
-  if (st.index >= 1) updateFarmDog(state.dog, turkey, farmer, course, st, dt, particles, sound, stats, onHit, onClose, mc.speedMult);
+  updateFarmerAI(farmer, turkey, course, st, dt, particles, sound, stats, onHit, onClose, chaseMult);
+  if (st.index >= 1) updateFarmDog(state.dog, turkey, farmer, course, st, dt, particles, sound, stats, onHit, onClose, chaseMult);
   else { state.dog.x = turkey.x + 1400; state.dog.y = GROUND_Y; }
   updateOvensAndKnives(course, turkey, farmer, dt, particles, sound, stats, onHit, onClose, mc.speedMult);
 
   if (st.index >= 2) {
-    state.kitchenVolleyTimer -= dt * mc.speedMult;
+    state.kitchenVolleyTimer -= dt * mc.speedMult * (state.dinnerBell.rung ? 1.25 : 1);
     if (state.kitchenVolleyTimer <= 0) {
       state.kitchenVolleyTimer = st.index === 3 ? 3.1 : 4.3;
       spawnCarvingKnife(course, state.cameraX + VIEW_WIDTH - 36, GROUND_Y - (Math.sin(state.time * 3.1) > 0 ? 158 : 58), -(360 + st.index * 24) * mc.speedMult, -12, 'volley');

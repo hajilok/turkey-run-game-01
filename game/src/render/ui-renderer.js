@@ -2,6 +2,7 @@
 
 import { AUTUMN_PALETTE, COURSE_LENGTH_PX, PIXELS_PER_METER, REPLAY_MODES, STAGE_DEFINITIONS, TOTAL_DISTANCE_METERS, VIEW_HEIGHT, VIEW_WIDTH, clamp } from '../config.js';
 import { getStageAtX } from '../world/stages.js';
+import { dinnerBellUrgency, formatDinnerBell } from '../systems/dinner-bell.js';
 import { disc, ell, fnt, lgrad, rgrad, drawRoundedRect as rr } from './textures.js';
 
 export function drawGameplayHud(ctx, state, input) {
@@ -28,6 +29,20 @@ export function drawGameplayHud(ctx, state, input) {
   if (stats.combo > 1) { rr(ctx, 1058, 20, 82, 28, 12, '#d9481e', '#ffe27a', 2); ctx.fillStyle = '#fff8dc'; ctx.font = fnt('900 15px'); ctx.textAlign = 'center'; ctx.fillText(`x${stats.combo} COMBO`, 1099, 39); }
   const btns = [{ id: 'mute', x: 1154, y: 24, w: 46, h: 44, label: sound.isMuted() ? 'OFF' : 'SFX', fontSize: 13, style: 'secondary' }, { id: 'pause', x: 1208, y: 24, w: 42, h: 44, label: 'II', fontSize: 16, style: 'secondary' }];
   input.setButtons(btns); const h = input.getHoveredButton(); for (const b of btns) drawButton(ctx, b, h === b);
+  drawDinnerBellPill(ctx, state);
+}
+
+// Dinner Bell countdown, bottom-center: the run's clock, readable at a
+// glance. Pulsing amber under 20s, red LAST CALL once the bell has rung.
+export function drawDinnerBellPill(ctx, state) {
+  const bell = state.dinnerBell; if (!bell) return;
+  const urg = dinnerBellUrgency(bell), pulse = urg === 'low' ? 0.72 + Math.sin(state.time * 8) * 0.28 : 1;
+  const label = bell.rung ? 'LAST CALL! BARNABY ENRAGED' : `DINNER BELL ${formatDinnerBell(bell)}`;
+  const w = bell.rung ? 330 : 250;
+  ctx.save(); ctx.globalAlpha = pulse; ctx.textAlign = 'center';
+  rr(ctx, 640 - w / 2, 682, w, 30, 15, bell.rung ? 'rgba(143,20,12,0.92)' : 'rgba(38,19,11,0.88)', bell.rung ? '#ff5a3c' : urg === 'low' ? '#ff9c2e' : '#f5c258', 2.5);
+  ctx.fillStyle = bell.rung || urg === 'low' ? '#ffe9b0' : '#ffebb5'; ctx.font = fnt('900 14px');
+  ctx.fillText(label, 640, 702); ctx.restore();
 }
 
 export function drawStageProgressBar(ctx, st, turkey, farmer, meters, mode, loops, pb = 0) {
@@ -58,6 +73,9 @@ export function drawTitleOverlay(ctx, state, input) {
     { id: 'mode_frenzy', x: 762, y: 256, w: 210, h: 44, label: REPLAY_MODES[2].label, fontSize: 15, style: state.mode === 'frenzy' ? 'green' : 'secondary' },
   ];
   input.setButtons(btns); const h = input.getHoveredButton(); for (const b of btns) drawButton(ctx, b, h === b);
+  rr(ctx, 340, 316, 600, 34, 17, 'rgba(26,12,7,0.82)', 'rgba(245,196,94,0.62)', 1.8);
+  ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = '#ffebb5'; ctx.font = fnt('800 13px');
+  ctx.fillText('DINNER BELL: 90 SECONDS — WHEN IT RINGS, BARNABY GOES LAST CALL!', 640, 338); ctx.restore();
   rr(ctx, 220, 680, 840, 28, 14, 'rgba(26,12,7,0.82)', 'rgba(245,196,94,0.62)', 1.8);
   ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = '#ffebb5'; ctx.font = fnt('800 13px');
   ctx.fillText('A/D MOVE  ·  SPACE JUMP & FLUTTER  ·  S HIDE IN COVER  ·  SHIFT DASH  ·  CLICK TOSS ACORN', 640, 699); ctx.restore();

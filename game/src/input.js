@@ -48,7 +48,9 @@ export class InputManager {
     else if (e.button === 0) { this.pointer.down = true; this.pointer.justClicked = true; }
   }
 
-  getMoveX() { return (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0); }
+  getMoveX() { if (this._forceMoveX) return this._forceMoveX; return (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0); }
+  // Screenshot staging only: hold the turkey running without a key press.
+  setForceMoveX(v) { this._forceMoveX = v ? 1 : 0; }
   isJumpHeld() { return this.keys.has('Space') || this.keys.has('KeyW') || this.keys.has('ArrowUp'); }
   isHideHeld() { return this._forceHideHeld || this.keys.has('KeyS') || this.keys.has('ArrowDown') || this.keys.has('KeyE'); }
   // Screenshot staging only: hold the turkey in cover without a key press.

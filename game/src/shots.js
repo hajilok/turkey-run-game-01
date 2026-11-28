@@ -9,7 +9,7 @@ import { spawnCarvingKnife } from './world/hazards.js';
 
 export function applyShotSetup(state, shotId, hooks) {
   if (!shotId || shotId === 'title') return;
-  if (shotId === 'kitchen') setupKitchen(state, hooks.startNewRun);
+  if (shotId === 'kitchen') setupKitchen(state, hooks.startNewRun, hooks.input);
   else if (shotId === 'barn') setupBarn(state, hooks.startNewRun, hooks.input);
   else if (shotId === 'escaped') setupEscaped(state, hooks.startNewRun, hooks.finalizeRun);
 }
@@ -42,16 +42,26 @@ function frameCamera(state) {
 
 // Peak kitchen action: oven about to blast, farmer closing in for a knife throw,
 // a volley knife already in the air, combo live — the "dodging the oven and the
-// carving knife" beat at full density.
-function setupKitchen(state, startNewRun) {
+// carving knife" beat at full density. The turkey HOLDS its run (force-run, no
+// key press) so the 340px chase gap stays constant through the shutter: without
+// it the turkey's staged velocity decays and Barnaby (364px/s) catches the
+// bird before the shutter fires. The blasting oven stands 700px ahead, its
+// flame jetting left toward the run — a visible near-miss the bird never
+// enters inside the 0.8s shutter window; every other oven is held idle.
+function setupKitchen(state, startNewRun, input) {
   startNewRun(state, 1);
   const { turkey: t, farmer: f, course, stats } = state;
   t.x = 900 * PIXELS_PER_METER + 2400; t.y = GROUND_Y; t.vx = 120; t.runCycle = 1.2; t.panicLevel = 0.9;
-  // Stand clear of the nearest oven's flame lane so it can blast on camera.
+  // Blast the oven ahead of the turkey (flame jets left, toward the run) and
+  // stand the bird 700px short of it; ovens anywhere else stay idle.
   let ovR = null;
   for (const ov of course.ovens) if (ov.x > t.x && (!ovR || ov.x < ovR.x)) ovR = ov;
-  if (ovR && ovR.x - t.x < 340) t.x = ovR.x - 320;
+  if (ovR) t.x = ovR.x - 700;
+  input?.setForceMoveX(1);
   Object.assign(t, { lives: 2, acorns: 6 });
+  // Dinner Bell at 0:47 — the countdown pill reads live in the HUD, and the
+  // bell is close enough that the run feels like a race against dinner.
+  state.dinnerBell.remaining = 47;
   Object.assign(stats, { score: 8108, combo: 2, comboTimer: 4.8, closeCalls: 6, houndDodges: 2 });
   Object.assign(f, { x: t.x - 340, state: 'chase', stateTimer: 2.5, searchTargetX: t.x + 60, facing: 1, knifeCooldown: 3, lungeCooldown: 5, speech: 'GET IN THE ROASTER!', speechTimer: 2 });
   // The pincer: Biscuit sails over Pippin's head in a full pounce from the
@@ -62,6 +72,12 @@ function setupKitchen(state, startNewRun) {
   Object.assign(state.dog, { x: t.x + 200, y: GROUND_Y - 160, vx: -300, vy: -330, facing: -1, state: 'pounce', speech: 'WOOF!', speechTimer: 2, pounceCooldown: 2.6 });
   state.particles.spawnCallout(t.x, t.y - 170, 'CORNERED!', '#ff8c5a', 1.3);
   freezeHazardsForShot(course, t.x, false);
+  // Only the oven ahead of the bird blasts: every other oven is held idle, so
+  // the running turkey can never cross a flame lane before the shutter.
+  for (const ov of course.ovens) {
+    if (ov === ovR) Object.assign(ov, { state: 'blast', timer: 3.0, flamePower: 1, doorOpen: 1, tempF: 425 });
+    else Object.assign(ov, { state: 'idle', timer: 3.0, flamePower: 0, doorOpen: 0 });
+  }
   spawnCarvingKnife(course, t.x + 480, GROUND_Y - 160, -430, -30, 'farmer');
   state.stageBannerText = 'STAGE 4 · THE ROASTING KITCHEN'; state.stageBannerTimer = 2.4;
   settleTeleport(state, 3);

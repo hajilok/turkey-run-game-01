@@ -1,6 +1,8 @@
 // Featherbreak: The Great Thanksgiving Escape — make.fun turkey-run-game-01 hand-in entrypoint.
 // Runs on Node 22 (standard library only): copies game/ and screenshots/ to the output directory
 // and emits the deterministic canonical dossier.json via the unmodified kit library.
+// Defense round 4 adds the Dinner Bell countdown (game/src/systems/dinner-bell.js):
+// 90 seconds before Barnaby goes LAST CALL, with the Beat the Bell medal on the end screen.
 
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,3 +40,6 @@ function runHandIn(): void {
 }
 
 runHandIn();
+
+// Round 4 note: the dossier is byte-deterministic — the same commit always
+// writes the same dossier.json, which the gate rebuilds and compares.
