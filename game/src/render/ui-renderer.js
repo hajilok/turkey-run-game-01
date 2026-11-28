@@ -103,9 +103,12 @@ function renderEndScreen(ctx, state, input, esc) {
   const cols = [['FINAL SCORE', s.score.toLocaleString('en-US'), '#ffe880'], ['DISTANCE', `${s.distanceMeters.toLocaleString('en-US')}m`, '#fff7de'], ['BEST SCORE', Math.max(s.score, state.bestRecord.bestScore).toLocaleString('en-US'), '#9ef5a2'], ['CLOSE CALLS', `${s.closeCalls}`, '#ffbc6e'], ['TRAPS SPRUNG', `${s.ovensSlammed + s.potsBonked + s.gravySlips + s.flourBlinds}`, '#ffa872'], ['RUN TIME', `${s.elapsedSec.toFixed(1)}s`, '#eedcc0']];
   ctx.save();
   for (let i = 0; i < 6; i++) { const sx = cx + 224 + (i % 3) * 160, sy = cy + 52 + Math.floor(i / 3) * 82; ctx.fillStyle = '#dfc092'; ctx.font = fnt('800 13px'); ctx.textAlign = 'left'; ctx.fillText(cols[i][0], sx, sy); ctx.fillStyle = cols[i][2]; ctx.font = fnt('900 26px'); ctx.fillText(cols[i][1], sx, sy + 30); }
-  ctx.fillStyle = '#f8cf6e'; ctx.font = fnt('900 14px'); ctx.fillText('MEDALS EARNED:', cx + 224, cy + 226);
-  const meds = s.medals.length ? s.medals.slice(0, 3) : [{ label: 'Keep Dashing!' }];
-  for (let m = 0; m < meds.length; m++) { const x = cx + 224 + m * 148; rr(ctx, x, cy + 238, 136, 36, 10, 'rgba(248,196,68,0.22)', '#f8c85c', 2); ctx.fillStyle = '#fff9de'; ctx.font = fnt('800 13px'); ctx.textAlign = 'center'; ctx.fillText(`★ ${meds[m].label}`, x + 68, cy + 261); }
+  ctx.fillStyle = '#f8cf6e'; ctx.font = fnt('900 14px'); ctx.fillText('MEDALS EARNED:', cx + 224, cy + 192);
+  const meds = s.medals.length ? s.medals.slice(0, 6) : [{ label: 'Keep Dashing!' }];
+  for (let m = 0; m < meds.length; m++) {
+    const row = Math.floor(m / 3), col = m % 3, x = cx + 224 + col * 148, y = cy + 204 + row * 44;
+    rr(ctx, x, y, 136, 36, 10, 'rgba(248,196,68,0.22)', '#f8c85c', 2); ctx.fillStyle = '#fff9de'; ctx.font = fnt('800 13px'); ctx.textAlign = 'center'; ctx.fillText(`★ ${meds[m].label}`, x + 68, y + 23);
+  }
   ctx.restore();
   const bx = esc ? cx + 34 : 336, btns = [{ id: 'restart', x: bx, y: 506, w: 360, h: 78, label: 'PLAY AGAIN (RESTART)', fontSize: 26, style: 'green' }, { id: 'title', x: bx + 382, y: 506, w: 256, h: 78, label: 'TITLE MENU', fontSize: 24, style: 'primary' }];
   input.setButtons(btns); const h = input.getHoveredButton(); for (const b of btns) drawButton(ctx, b, h === b);
