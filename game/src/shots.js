@@ -52,8 +52,15 @@ function setupKitchen(state, startNewRun) {
   for (const ov of course.ovens) if (ov.x > t.x && (!ovR || ov.x < ovR.x)) ovR = ov;
   if (ovR && ovR.x - t.x < 340) t.x = ovR.x - 320;
   Object.assign(t, { lives: 2, acorns: 6 });
-  Object.assign(stats, { score: 8108, combo: 2, comboTimer: 4.8, closeCalls: 6 });
-  Object.assign(f, { x: t.x - 340, state: 'search', stateTimer: 2.5, searchTargetX: t.x + 60, facing: 1, knifeCooldown: 0.05, lungeCooldown: 5, speech: '', speechTimer: 0 });
+  Object.assign(stats, { score: 8108, combo: 2, comboTimer: 4.8, closeCalls: 6, houndDodges: 2 });
+  Object.assign(f, { x: t.x - 340, state: 'chase', stateTimer: 2.5, searchTargetX: t.x + 60, facing: 1, knifeCooldown: 3, lungeCooldown: 5, speech: 'GET IN THE ROASTER!', speechTimer: 2 });
+  // The pincer: Biscuit sails over Pippin's head in a full pounce from the
+  // front while Barnaby closes from behind — two chasers, one turkey, no way
+  // out but a dash. Low flat arc (lands ~0.69s) so the dog sits just above the
+  // turkey, clear of the menu board, across the whole 0.2–0.65s shutter window
+  // the headless load lag leaves.
+  Object.assign(state.dog, { x: t.x + 200, y: GROUND_Y - 160, vx: -300, vy: -330, facing: -1, state: 'pounce', speech: 'WOOF!', speechTimer: 2, pounceCooldown: 2.6 });
+  state.particles.spawnCallout(t.x, t.y - 170, 'CORNERED!', '#ff8c5a', 1.3);
   freezeHazardsForShot(course, t.x, false);
   spawnCarvingKnife(course, t.x + 480, GROUND_Y - 160, -430, -30, 'farmer');
   state.stageBannerText = 'STAGE 4 · THE ROASTING KITCHEN'; state.stageBannerTimer = 2.4;
@@ -78,7 +85,17 @@ function setupBarn(state, startNewRun, input) {
   state.particles.spawnFeatherBurst(t.x - 30, t.y - 70, 10, 1);
   state.particles.spawnDustPuff(t.x, GROUND_Y, 1, 6);
   Object.assign(stats, { score: 4020, combo: 3, comboTimer: 4.8 });
-  Object.assign(f, { x: t.x - 420, state: 'search', stateTimer: 3.4, searchTargetX: t.x + 40, facing: 1, speech: 'HERE, TURKEY-TURKEY...', speechTimer: 9 });
+  // Barnaby searches the bay AWAY from the turkey: his search target stays
+  // behind him (t.x - 380), so at 380px search vision he never spots Pippin
+  // inside the capture window — no chase, no contact, no lost heart, whatever
+  // the headless load lag is. The old staging (target t.x + 40) let him walk
+  // into vision range and catch the turkey before the 2.1s shutter.
+  Object.assign(f, { x: t.x - 420, state: 'search', stateTimer: 3.4, searchTargetX: t.x - 380, facing: 1, speech: 'HERE, TURKEY-TURKEY...', speechTimer: 9 });
+  // Biscuit, distracted by the acorn Pippin just tossed — the decoy
+  // counterplay in one frame, and the hound held safely off the turkey for
+  // the shutter (stateTimer outlasts the 2.1s capture wait).
+  course.decoys.push({ x: t.x + 500, y: GROUND_Y - 10, timer: 4 });
+  Object.assign(state.dog, { x: t.x + 460, y: GROUND_Y, vx: 0, vy: 0, facing: 1, state: 'distracted', stateTimer: 3.2, targetX: t.x + 500, speech: 'WOOF? ...', speechTimer: 2 });
   freezeHazardsForShot(course, t.x, true);
   spawnCarvingKnife(course, t.x + 400, GROUND_Y - 200, -380, -20, 'volley');
   state.stageBannerText = 'STAGE 2 · HARVEST BARN'; state.stageBannerTimer = 2.4;

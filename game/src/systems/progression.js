@@ -7,6 +7,7 @@ export const MEDAL_CATALOG = [
   { id: 'pot_bonker', label: 'Pot Bonker', desc: 'Pot bonk or gravy slip' },
   { id: 'ghost_gobbler', label: 'Ghost Gobbler', desc: 'Stealth evade' },
   { id: 'golden_plume', label: 'Golden Plume', desc: '3+ Golden Plumes' },
+  { id: 'hound_dodger', label: 'Hound Dodger', desc: 'Outrun Biscuit 2+ times' },
 ];
 
 export function loadBestRecord() {
@@ -42,11 +43,12 @@ export function evaluateMedals(s) {
   if (s.potsBonked + s.gravySlips >= 1) out.push(MEDAL_CATALOG[3]);
   if (s.stealthEvades + s.flourBlinds >= 1) out.push(MEDAL_CATALOG[4]);
   if (s.goldenFeathers >= 3) out.push(MEDAL_CATALOG[5]);
+  if (s.houndDodges >= 2) out.push(MEDAL_CATALOG[6]);
   return out;
 }
 
 export function createRunStats(scoreMult = 1) {
-  return { score: 0, scoreMult, distanceMeters: 0, maxDistancePx: 0, combo: 1, comboTimer: 0, closeCalls: 0, cornCollected: 0, goldenFeathers: 0, ovensSlammed: 0, potsBonked: 0, gravySlips: 0, flourBlinds: 0, stealthEvades: 0, timesSpotted: 0, elapsedSec: 0, loopCount: 0 };
+  return { score: 0, scoreMult, distanceMeters: 0, maxDistancePx: 0, combo: 1, comboTimer: 0, closeCalls: 0, cornCollected: 0, goldenFeathers: 0, ovensSlammed: 0, potsBonked: 0, gravySlips: 0, flourBlinds: 0, stealthEvades: 0, houndDodges: 0, timesSpotted: 0, elapsedSec: 0, loopCount: 0 };
 }
 
 export function addComboScore(stats, basePoints, bumpCombo = false) {

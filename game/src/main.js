@@ -8,27 +8,28 @@ import { buildEscapeCourse, getStageAtX } from './world/stages.js';
 import { spawnCarvingKnife, updateOvensAndKnives } from './world/hazards.js';
 import { createTurkey, updateTurkeyMovement } from './entities/turkey.js';
 import { createFarmerBarnaby, updateFarmerAI } from './entities/farmer-ai.js';
+import { createFarmDog, updateFarmDog } from './entities/dog-ai.js';
 import { createParticleSystem } from './entities/particles.js';
 import { addComboScore, computeEscapeRank, createRunStats, evaluateMedals, loadBestRecord, saveRunRecord, tickComboTimer } from './systems/progression.js';
 import { buildMaterialAtlas, fnt, drawRoundedRect as rr } from './render/textures.js';
 import { createLightingEngine, renderDynamicLightMap, renderFloorReflections, renderForegroundParallax, renderVolumetricGodRays } from './render/lighting-engine.js';
 import { drawCaughtEndScreen, drawEscapedEndScreen, drawGameplayHud, drawPauseOverlay, drawTitleOverlay } from './render/ui-renderer.js';
 import { renderAutumnBackdrop } from './render/backdrop-renderer.js';
-import { drawAcornDecoyArc, drawFarmerBarnaby, drawTurkeyPippin } from './render/characters-renderer.js';
+import { drawAcornDecoyArc, drawFarmerBarnaby, drawFarmDog, drawTurkeyPippin } from './render/characters-renderer.js';
 import { drawCarvingKnife, drawChoppingCleaver, drawFlourClouds, drawGravySpill, drawHangingCopperPot, drawRoastingOven } from './render/hazards-renderer.js';
 import { drawAcornProjectiles, drawCollectibles, drawFreedomGate, drawHidingCover, drawPlatforms } from './render/props-renderer.js';
 
 export function createGameState(seed = 1, mode = 'story') {
   const particles = createParticleSystem(); particles.seedAmbient(VIEW_WIDTH, VIEW_HEIGHT, 0);
-  const turkey = createTurkey(700), farmer = createFarmerBarnaby(340);
+  const turkey = createTurkey(700), farmer = createFarmerBarnaby(340), dog = createFarmDog(1500);
   Object.assign(farmer, { state: 'chase', speech: 'COME BACK, PLUMPSTER!', speechTimer: 9 });
-  return { screen: 'title', mode, seed, time: 0, cameraX: 0, hitstopTimer: 0, lastStageIndex: 0, stageBannerTimer: 0, stageBannerText: '', kitchenVolleyTimer: 3.2, course: buildEscapeCourse(seed), turkey, farmer, particles, stats: createRunStats(getModeConfig(mode).scoreMult), bestRecord: loadBestRecord(), endSummary: null, sound: createSoundEngine(), atlas: null, lighting: null };
+  return { screen: 'title', mode, seed, time: 0, cameraX: 0, hitstopTimer: 0, lastStageIndex: 0, stageBannerTimer: 0, stageBannerText: '', kitchenVolleyTimer: 3.2, course: buildEscapeCourse(seed), turkey, farmer, dog, particles, stats: createRunStats(getModeConfig(mode).scoreMult), bestRecord: loadBestRecord(), endSummary: null, sound: createSoundEngine(), atlas: null, lighting: null };
 }
 
 export function startNewRun(state, nextSeed = null) {
   state.seed = nextSeed ?? ((state.seed % 997) + 1);
   const p = createParticleSystem(); p.seedAmbient(VIEW_WIDTH, VIEW_HEIGHT, 0);
-  Object.assign(state, { course: buildEscapeCourse(state.seed), turkey: createTurkey(260), farmer: createFarmerBarnaby(-90), particles: p, stats: createRunStats(getModeConfig(state.mode).scoreMult), cameraX: 0, hitstopTimer: 0, lastStageIndex: 0, stageBannerText: 'STAGE 1 · GOLDEN FARMYARD', stageBannerTimer: 2.4, kitchenVolleyTimer: 3.1, endSummary: null, screen: 'playing' });
+  Object.assign(state, { course: buildEscapeCourse(state.seed), turkey: createTurkey(260), farmer: createFarmerBarnaby(-90), dog: createFarmDog(1200), particles: p, stats: createRunStats(getModeConfig(state.mode).scoreMult), cameraX: 0, hitstopTimer: 0, lastStageIndex: 0, stageBannerText: 'STAGE 1 · GOLDEN FARMYARD', stageBannerTimer: 2.4, kitchenVolleyTimer: 3.1, endSummary: null, screen: 'playing' });
   state.sound.playGobble(1.05);
 }
 
@@ -40,6 +41,7 @@ export function stepGameSimulation(state, input, dt) {
     const t = state.turkey, f = state.farmer;
     t.x += 108 * dt; t.runCycle += dt * 7.8; t.vx = 280; t.panicLevel = 0.72; t.y = GROUND_Y - Math.max(0, Math.sin(state.time * 4.4)) * 46; t.grounded = t.y >= GROUND_Y - 2;
     Object.assign(f, { x: t.x - 320, strideCycle: f.strideCycle + dt * 6.5, state: 'chase', speech: 'COME BACK, PLUMPSTER!', speechTimer: 1 });
+    Object.assign(state.dog, { x: f.x + 190, y: GROUND_Y, vy: 0, state: 'trail', facing: 1, sniffCycle: state.time });
     const k = state.course.knives[0] || (spawnCarvingKnife(state.course, f.x + 150, GROUND_Y - 122, 260, -20, 'farmer'), state.course.knives[0]);
     k.telegraph = 0; k.x = f.x + 135 + ((state.time * 240) % 210); k.y = GROUND_Y - 118 - Math.sin(state.time * 5) * 18; k.angle = state.time * 10; k.trail = [{ x: k.x - 32, y: k.y + 4 }, { x: k.x - 16, y: k.y + 2 }, { x: k.x, y: k.y }];
     if (t.x > 2500) { t.x = 420; f.x = 100; }
@@ -74,6 +76,12 @@ export function stepGameSimulation(state, input, dt) {
     state.lastStageIndex = st.index; state.stageBannerText = `STAGE ${st.index + 1} · ${st.name.toUpperCase()}`; state.stageBannerTimer = 2.6;
     particles.seedAmbient(VIEW_WIDTH, VIEW_HEIGHT, st.index); particles.spawnCallout(turkey.x, turkey.y - 142, `${st.name.toUpperCase()}! +200`, '#ffe57a', 1.2);
     stats.score += Math.round(200 * mc.scoreMult); sound.playCloseCall(3);
+    if (st.index === 1) {
+      // Biscuit joins the hunt: trots in ahead of the turkey, barking.
+      Object.assign(state.dog, { x: turkey.x + 720, y: GROUND_Y, vy: 0, state: 'trail', facing: -1, speech: 'WOOF! WOOF!', speechTimer: 1.8 });
+      particles.spawnCallout(turkey.x + 420, turkey.y - 168, 'BISCUIT JOINS THE HUNT!', '#ffb14d', 1.3);
+      sound.playBark();
+    }
   }
   if (state.stageBannerTimer > 0) state.stageBannerTimer = Math.max(0, state.stageBannerTimer - dt);
   sound.updateAdaptiveMusic(dt, st.index === 3 ? 'kitchen' : farmer.state === 'chase' || farmer.state === 'lunge' ? 'chase' : 'explore');
@@ -95,6 +103,8 @@ export function stepGameSimulation(state, input, dt) {
   stats.elapsedSec += dt; tickComboTimer(stats, dt);
   updateTurkeyMovement(turkey, input, course, state.cameraX, dt, particles, sound, stats);
   updateFarmerAI(farmer, turkey, course, st, dt, particles, sound, stats, onHit, onClose, mc.speedMult);
+  if (st.index >= 1) updateFarmDog(state.dog, turkey, farmer, course, st, dt, particles, sound, stats, onHit, onClose, mc.speedMult);
+  else { state.dog.x = turkey.x + 1400; state.dog.y = GROUND_Y; }
   updateOvensAndKnives(course, turkey, farmer, dt, particles, sound, stats, onHit, onClose, mc.speedMult);
 
   if (st.index >= 2) {
@@ -140,6 +150,7 @@ export function renderGameFrame(ctx, state, input) {
   for (const cl of course.cleavers) drawChoppingCleaver(ctx, cl, state.cameraX, state.time);
   drawHidingCover(ctx, course, turkey, state.cameraX, state.time, atlas);
   drawFarmerBarnaby(ctx, farmer, state.cameraX, state.time);
+  if (state.screen === 'title' || state.screen === 'playing' || state.screen === 'paused') drawFarmDog(ctx, state.dog, state.cameraX, state.time);
   drawTurkeyPippin(ctx, turkey, state.cameraX, state.time, state.screen === 'escaped', fg);
   for (const k of course.knives) drawCarvingKnife(ctx, k, state.cameraX, state.time);
   drawAcornProjectiles(ctx, course, state.cameraX);

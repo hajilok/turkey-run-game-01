@@ -112,6 +112,57 @@ export function drawFarmerBarnaby(ctx, f, camX, time) {
   if (f.speechTimer > 0 && f.speech) drawFarmerSpeechBubble(ctx, sx - (f.state === 'stunned' && f.slipTilt <= 0.1 ? 36 : 0), topY - 38, f.speech);
 }
 
+export function drawFarmDog(ctx, d, camX, time) {
+  const sx = d.x - camX; if (sx < -220 || sx > VIEW_WIDTH + 220) return;
+  const ink = AUTUMN_PALETTE.inkDark, air = d.state === 'pounce';
+  ctx.save();
+  ell(ctx, sx, GROUND_Y + 4, 40 * (air ? 0.7 : 1), 9, 0, 'rgba(18,8,4,0.42)');
+  ctx.translate(sx, d.y);
+  const crouch = d.state === 'windup' ? 0.82 : d.state === 'tumble' ? 0.9 : 1;
+  ctx.scale(d.facing * 1.18, crouch);
+  if (air) ctx.rotate(d.facing > 0 ? -0.22 : 0.22);
+  if (d.state === 'tumble') ctx.rotate(Math.sin(time * 22) * 0.3);
+  const wag = Math.sin(time * (d.state === 'pursue' || d.state === 'pounce' ? 26 : 9)) * 0.5;
+  // Tail (wags hardest mid-chase).
+  ctx.strokeStyle = '#7a4a22'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-30, -34); ctx.quadraticCurveTo(-46, -52 - wag * 10, -40 - wag * 8, -62); ctx.stroke();
+  ctx.strokeStyle = ink; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-30, -34); ctx.quadraticCurveTo(-46, -52 - wag * 10, -40 - wag * 8, -62); ctx.stroke();
+  // Legs: scissor with runCycle, splayed in a pounce, tucked in a tumble.
+  const lp = air ? 14 : d.state === 'tumble' ? 4 : Math.sin(d.runCycle) * 10;
+  ctx.strokeStyle = '#5e3a1a'; ctx.lineWidth = 5.4; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-20, -16); ctx.lineTo(-20 - lp * 0.6, 0);
+  ctx.moveTo(-8, -16); ctx.lineTo(-8 + lp * 0.6, 0);
+  ctx.moveTo(12, -16); ctx.lineTo(12 + lp * 0.6, 0);
+  ctx.moveTo(22, -16); ctx.lineTo(22 - lp * 0.6, 0);
+  ctx.stroke();
+  // Shaggy body.
+  ell(ctx, 0, -28, 34, 17, -0.06, rgrad(ctx, 4, -40, 4, 0, -28, 36, [[0, '#a9713d'], [0.6, '#7a4a22'], [1, '#4e2c12']]), ink, 2.2);
+  ell(ctx, -12, -38, 12, 7, -0.3, '#c08a4e', null, 0);
+  // Red collar with brass tag.
+  ctx.strokeStyle = '#c92a22'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(24, -34, 11, -1.2, 1.5); ctx.stroke();
+  disc(ctx, 30, -24, 4, '#ffd24d', '#5c310a', 1.6);
+  // Head: snout forward, floppy ear, keen eye, tongue out mid-chase.
+  ctx.save(); ctx.translate(30, -40);
+  ell(ctx, 0, 0, 15, 12, 0, rgrad(ctx, 4, -4, 2, 0, 0, 16, [[0, '#b57a42'], [1, '#6e421c']]), ink, 2.2);
+  ell(ctx, 12, 2, 9, 6, 0.1, '#8a5a2c', ink, 1.8);
+  disc(ctx, 20, -1, 3.4, '#1d0f08');
+  if (d.state === 'pursue' || d.state === 'pounce') { ctx.fillStyle = '#ff7d92'; rr(ctx, 12, 6, 10, 7, 3, '#ff7d92', ink, 1.4); }
+  ell(ctx, -8, -8, 7, 11, 0.5, '#5e3a1a', ink, 1.8);
+  disc(ctx, 4, -4, 4.6, '#fff', ink, 1.6); disc(ctx, 5.6, -4, 2.2, '#140905'); disc(ctx, 6.6, -5.4, 1, '#fff');
+  ctx.strokeStyle = '#3d1c08'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-2, -12); ctx.lineTo(8, -10); ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+  // Alert pills + stars, same visual language as the farmer's.
+  const topY = d.y - 78;
+  if (d.state === 'tumble') { for (let s = 0; s < 3; s++) { const a = time * 5 + (s * 6.28) / 3; disc(ctx, sx + Math.cos(a) * 24, topY + 6 + Math.sin(a) * 6, 5, '#ffe55c', '#5c310a', 2); } drawPill(ctx, sx, topY - 14, 'TUMBLED!', '#5a3a18', '#ffe566'); }
+  else if (d.state === 'pounce') drawPill(ctx, sx, topY, '!! POUNCE !!', '#b81d18', '#fff0a8');
+  else if (d.state === 'windup') drawPill(ctx, sx, topY, '... POUNCE ...', '#b86814', '#fff5cc');
+  else if (d.state === 'pursue') drawPill(ctx, sx, topY, '! HOUND !', '#8a4d16', '#ffd9a0');
+  else if (d.state === 'sniff') drawPill(ctx, sx, topY, '? SNIFF SNIFF ?', '#b86814', '#fff5cc');
+  if (d.speechTimer > 0 && d.speech) drawFarmerSpeechBubble(ctx, sx + 10, topY - 34, d.speech);
+}
+
 export function drawLanternVisionCone(ctx, f, camX) {
   if (f.state === 'stunned') return;
   const c = computeVisionCone(f), ox = c.originX - camX, oy = c.originY;

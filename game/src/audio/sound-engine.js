@@ -82,6 +82,7 @@ export class SoundEngine {
   }
 
   playPotBonk() { const t = this._t(); if (t < 0) return; [345, 528, 786].forEach((f, i) => this._tone(t, 0.38 - i * 0.06, i ? 'sine' : 'triangle', f, f * 0.96, 0.24 / (i + 1))); this._tone(t + 0.06, 0.38, 'sawtooth', 460, 150, 0.14); }
+  playBark() { const t = this._t(); if (t < 0) return; this._tone(t, 0.09, 'square', 210, 120, 0.22); this._tone(t + 0.13, 0.09, 'square', 235, 130, 0.22); this._noise(t, 0.08, 900, 500, 1.2, 0.12); }
   playSpottedAlert() { const t = this._t(); if (t < 0) return; [74, 80, 81].forEach((n, i) => this._tone(t + i * 0.06, i === 2 ? 0.22 : 0.075, 'sawtooth', hz(n) * 0.96, hz(n), 0.22)); }
   playCloseCall(combo = 1) { const t = this._t(); if (t < 0) return; const idx = Math.max(0, Math.min(HARVEST_SCALE.length - 3, combo - 1)); for (let i = 0; i < 3; i++) this._pluck(hz(HARVEST_SCALE[idx + i]), t + i * 0.046, 0.25, 0.5, false, this.sfxGain); }
   playCollect(kind = 'corn') {
