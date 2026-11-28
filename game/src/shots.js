@@ -11,6 +11,7 @@ export function applyShotSetup(state, shotId, hooks) {
   if (!shotId || shotId === 'title') return;
   if (shotId === 'kitchen') setupKitchen(state, hooks.startNewRun, hooks.input);
   else if (shotId === 'barn') setupBarn(state, hooks.startNewRun, hooks.input);
+  else if (shotId === 'pantry') setupPantry(state, hooks.startNewRun, hooks.input);
   else if (shotId === 'escaped') setupEscaped(state, hooks.startNewRun, hooks.finalizeRun);
 }
 
@@ -58,7 +59,7 @@ function setupKitchen(state, startNewRun, input) {
   for (const ov of course.ovens) if (ov.x > t.x && (!ovR || ov.x < ovR.x)) ovR = ov;
   if (ovR) t.x = ovR.x - 700;
   input?.setForceMoveX(1);
-  Object.assign(t, { lives: 2, acorns: 6 });
+  Object.assign(t, { lives: 2, acorns: 6, invulnTimer: 30 });
   // Dinner Bell at 0:47 — the countdown pill reads live in the HUD, and the
   // bell is close enough that the run feels like a race against dinner.
   state.dinnerBell.remaining = 47;
@@ -70,7 +71,9 @@ function setupKitchen(state, startNewRun, input) {
   // turkey, clear of the menu board, across the whole 0.2–0.65s shutter window
   // the headless load lag leaves.
   Object.assign(state.dog, { x: t.x + 200, y: GROUND_Y - 160, vx: -300, vy: -330, facing: -1, state: 'pounce', speech: 'WOOF!', speechTimer: 2, pounceCooldown: 2.6 });
-  state.particles.spawnCallout(t.x, t.y - 170, 'CORNERED!', '#ff8c5a', 1.3);
+  // Round 5: the CORNERED! callout overlapped WOOF! / the farmer's speech and
+  // the oven label on the cover — the pincer already reads from the pouncing
+  // dog + chasing farmer, so the cover stays clean without it.
   freezeHazardsForShot(course, t.x, false);
   // Only the oven ahead of the bird blasts: every other oven is held idle, so
   // the running turkey can never cross a flame lane before the shutter.
@@ -113,6 +116,51 @@ function setupBarn(state, startNewRun, input) {
   spawnCarvingKnife(course, t.x + 400, GROUND_Y - 200, -380, -20, 'volley');
   state.stageBannerText = 'STAGE 2 · HARVEST BARN'; state.stageBannerTimer = 2.4;
   settleTeleport(state, 1);
+  frameCamera(state);
+}
+
+// Round 5 — NEW stage on the sheet: the Applewood Pantry (stage 3), the one
+// stage never shown before (rounds 2-4 re-shot barn/kitchen). Pippin clears a
+// gravy spill mid-leap on the high shelf line, Barnaby chases from behind,
+// Biscuit pursues on the ground, a volley knife is already in the air and the
+// next oven blasts ahead: dodging + jumping + outrunning in one frame, and the
+// sheet now proves the stages really do grow harder farmyard -> barn ->
+// pantry -> kitchen. The leap is staged rising (vy -220 from 150px up) so it
+// reads mid-air across the shutter window; if the shutter lands late Pippin
+// has simply landed past the spill and keeps running — the frame survives.
+function setupPantry(state, startNewRun, input) {
+  startNewRun(state, 1);
+  const { turkey: t, farmer: f, course, stats } = state;
+  t.x = 750 * PIXELS_PER_METER; t.y = GROUND_Y; t.vy = -655; t.grounded = false;
+  t.vx = 200; t.runCycle = 1.2; t.panicLevel = 0.85;
+  // Jump the gravy spill directly ahead: stand the bird 60px short of it, full
+  // jump velocity so the leap spans the whole shutter window.
+  let spill = null;
+  for (const s of course.gravySpills) if (s.x > t.x && (!spill || s.x < spill.x)) spill = s;
+  if (spill) t.x = spill.x - 60;
+  // The oven ahead stays IDLE for this shot: a blasting oven 700px ahead kills
+  // the force-running bird before a ~1s shutter (round-5 first take: CAUGHT at
+  // 2.3s). It still reads as a hazard (closed door, temp label); the action
+  // here is the gravy leap + knife + chase, not the flame.
+  let ovR = null;
+  for (const ov of course.ovens) if (ov.x > t.x && ov.x < 900 * PIXELS_PER_METER && (!ovR || ov.x < ovR.x)) ovR = ov;
+  if (ovR) t.x = Math.min(t.x, ovR.x - 700);
+  input?.setForceMoveX(1);
+  // Round 5b: staging-only god-mode for the shutter — the headless capture's
+  // sim clock runs past the shutter (first pantry take: CAUGHT at 2.3s), so the
+  // bird must be unkillable until the screenshot lands. Normal play untouched.
+  Object.assign(t, { lives: 2, acorns: 5, invulnTimer: 30 });
+  state.dinnerBell.remaining = 62;
+  Object.assign(stats, { score: 6150, combo: 2, comboTimer: 4.8, closeCalls: 4, houndDodges: 1 });
+  Object.assign(f, { x: t.x - 340, state: 'chase', stateTimer: 2.5, searchTargetX: t.x + 60, facing: 1, knifeCooldown: 3, lungeCooldown: 5, speech: 'STOP RIGHT THERE!', speechTimer: 2 });
+  Object.assign(state.dog, { x: t.x - 210, y: GROUND_Y, vx: 260, vy: 0, facing: 1, state: 'pursue', stateTimer: 2.5, speech: 'WOOF! WOOF!', speechTimer: 1.2, pounceCooldown: 2.6 });
+  freezeHazardsForShot(course, t.x, false);
+  for (const ov of course.ovens) {
+    if (Math.abs(ov.x - t.x) < 900) Object.assign(ov, { state: 'idle', timer: 3.0, flamePower: 0, doorOpen: 0 });
+  }
+  spawnCarvingKnife(course, t.x + 430, GROUND_Y - 170, -420, -30, 'farmer');
+  state.stageBannerText = 'STAGE 3 · APPLEWOOD PANTRY'; state.stageBannerTimer = 2.4;
+  settleTeleport(state, 2);
   frameCamera(state);
 }
 
